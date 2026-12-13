@@ -12,7 +12,7 @@ I built and deployed Taskflow, a task and project management application, on Ama
 
 ## Architecture
 
-![Project Architecture](architecture.png)
+![Taskflow architecture on AWS EKS](images/architecture.png)
 
 **Diagram colors.** Pink identifies the user browser, blue shows ingress and application workloads, green shows data and messaging, purple shows CI/CD and GitOps, orange identifies Terraform, amber shows identity and secrets, and teal shows monitoring.
 
