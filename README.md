@@ -49,20 +49,153 @@ flowchart TB
     ESO -->|Reads through IRSA| Vault
     ESO -.->|Syncs Kubernetes Secrets| EKS
 
-    classDef traffic fill:#DBEAFE,stroke:#2563EB,color:#172554
-    classDef data fill:#D1FAE5,stroke:#059669,color:#022C22
-    classDef delivery fill:#EDE9FE,stroke:#7C3AED,color:#2E1065
-    classDef security fill:#FEF3C7,stroke:#D97706,color:#451A03
-    classDef monitoring fill:#CFFAFE,stroke:#0891B2,color:#083344
-    class Browser,ALB,Web,API,Services,Notify traffic
-    class DB,MQ data
-    class Source,CI,ECR,GitOps,Argo delivery
-    class Vault,ESO security
-    class Prom,Grafana monitoring
-    style EKS fill:#F8FAFC,stroke:#64748B,color:#0F172A
+    classDef actor fill:#FCE7F3,stroke:#BE185D,color:#831843,stroke-width:2px
+    classDef ingress fill:#DBEAFE,stroke:#2563EB,color:#172554,stroke-width:2px
+    classDef workload fill:#E0F2FE,stroke:#0284C7,color:#082F49
+    classDef data fill:#D1FAE5,stroke:#059669,color:#022C22,stroke-width:2px
+    classDef deployment fill:#EDE9FE,stroke:#7C3AED,color:#2E1065,stroke-width:2px
+    classDef infrastructure fill:#FFEDD5,stroke:#C2410C,color:#7C2D12,stroke-width:2px
+    classDef security fill:#FEF9C3,stroke:#A16207,color:#422006
+    classDef monitoring fill:#CCFBF1,stroke:#0F766E,color:#134E4A
+
+    class Browser actor
+    class ALB,Ingress,Controller ingress
+    class Web,API,Auth,User,Task,Project,Notify workload
+    class RDS,MQ data
+    class Repo,Jenkins,ECR,GitOps,Argo deployment
+    class Terraform infrastructure
+    class Secrets,IAM,ESO,KSecret security
+    class Monitor,Prom,Grafana monitoring
+
+    style AWS fill:#F8FAFC,stroke:#64748B,color:#0F172A,stroke-width:2px
+    style EKS fill:#FFFFFF,stroke:#94A3B8,color:#0F172A
+    style IngressLayer fill:#EFF6FF,stroke:#93C5FD,color:#172554
+    style App fill:#F0F9FF,stroke:#7DD3FC,color:#082F49
+    style Services fill:#F8FAFC,stroke:#BAE6FD,color:#082F49
+    style Delivery fill:#F5F3FF,stroke:#A78BFA,color:#2E1065,stroke-width:2px
+    style Platform fill:#F8FAFC,stroke:#CBD5E1,color:#0F172A
+    style Observability fill:#F0FDFA,stroke:#5EEAD4,color:#134E4A
 ```
 
 The PostgreSQL and RabbitMQ publishing arrows represent the backend collectively.
+
+flowchart TB
+    Browser["User browser"]
+
+    subgraph AWS["AWS deployment"]
+        direction TB
+        ALB["Internet-facing Application Load Balancer"]
+        RDS[("Amazon RDS PostgreSQL")]
+        MQ["Amazon MQ · RabbitMQ"]
+        Secrets["AWS Secrets Manager"]
+        IAM["IAM roles for service accounts · EKS OIDC"]
+
+        subgraph EKS["Amazon EKS · worker nodes in private subnets"]
+            direction TB
+
+            subgraph IngressLayer["Ingress control"]
+                Ingress["Kubernetes Ingress"]
+                Controller["AWS Load Balancer Controller"]
+                Controller -.->|Watches| Ingress
+            end
+
+            subgraph App["Taskflow · dev namespace"]
+                direction TB
+                Web["React frontend"]
+                API["API Gateway · 4000"]
+
+                subgraph Services["Backend microservices"]
+                    Auth["Auth · 3001"]
+                    User["User · 3002"]
+                    Task["Task · 3003"]
+                    Project["Project · 3004"]
+                    Notify["Notification · 3005"]
+                end
+
+                API --> Auth
+                API --> User
+                API --> Task
+                API --> Project
+            end
+
+            subgraph Platform["Platform services"]
+                Argo["Argo CD"]
+                ESO["External Secrets Operator"]
+                KSecret["Kubernetes Secrets"]
+                ESO -->|Syncs secrets| KSecret
+            end
+
+            subgraph Observability["Observability · kube-prometheus-stack"]
+                Monitor["ServiceMonitor"]
+                Prom["Prometheus"]
+                Grafana["Grafana"]
+                Monitor -.->|Defines scrape targets| Prom
+                Grafana -->|Queries metrics| Prom
+            end
+        end
+    end
+
+    subgraph Delivery["Build and deployment"]
+        direction TB
+        Repo["Application Git repository"]
+        Jenkins["Jenkins CI"]
+        ECR["Amazon ECR"]
+        GitOps["GitOps repository · Taskflow Helm chart and environment values"]
+
+        Repo -->|Triggers pipeline| Jenkins
+        Jenkins -->|Pushes versioned images| ECR
+        Jenkins -->|Commits updated image tags| GitOps
+    end
+
+    Terraform["Terraform"]
+
+    Browser -->|Page and API requests| ALB
+    ALB -->|Frontend route| Web
+    ALB -->|API route| API
+    Controller -.->|Configures| ALB
+
+    Services -->|Application queries| RDS
+    Services -->|Publishes events| MQ
+    MQ -->|Delivers events| Notify
+
+    Argo -->|Reads desired state| GitOps
+    Argo -.->|Syncs Helm resources| App
+    App -->|Pulls container images| ECR
+
+    ESO -->|Reads credentials| Secrets
+    IAM -.->|Grants AWS access| ESO
+    IAM -.->|Grants AWS access| Controller
+    KSecret -->|Supplies runtime configuration| App
+
+    Prom -->|Scrapes application metrics| App
+    Terraform -.->|Provisions infrastructure| AWS
+
+    classDef actor fill:#FCE7F3,stroke:#BE185D,color:#831843,stroke-width:2px
+    classDef ingress fill:#DBEAFE,stroke:#2563EB,color:#172554,stroke-width:2px
+    classDef workload fill:#E0F2FE,stroke:#0284C7,color:#082F49
+    classDef data fill:#D1FAE5,stroke:#059669,color:#022C22,stroke-width:2px
+    classDef deployment fill:#EDE9FE,stroke:#7C3AED,color:#2E1065,stroke-width:2px
+    classDef infrastructure fill:#FFEDD5,stroke:#C2410C,color:#7C2D12,stroke-width:2px
+    classDef security fill:#FEF9C3,stroke:#A16207,color:#422006
+    classDef monitoring fill:#CCFBF1,stroke:#0F766E,color:#134E4A
+
+    class Browser actor
+    class ALB,Ingress,Controller ingress
+    class Web,API,Auth,User,Task,Project,Notify workload
+    class RDS,MQ data
+    class Repo,Jenkins,ECR,GitOps,Argo deployment
+    class Terraform infrastructure
+    class Secrets,IAM,ESO,KSecret security
+    class Monitor,Prom,Grafana monitoring
+
+    style AWS fill:#F8FAFC,stroke:#64748B,color:#0F172A,stroke-width:2px
+    style EKS fill:#FFFFFF,stroke:#94A3B8,color:#0F172A
+    style IngressLayer fill:#EFF6FF,stroke:#93C5FD,color:#172554
+    style App fill:#F0F9FF,stroke:#7DD3FC,color:#082F49
+    style Services fill:#F8FAFC,stroke:#BAE6FD,color:#082F49
+    style Delivery fill:#F5F3FF,stroke:#A78BFA,color:#2E1065,stroke-width:2px
+    style Platform fill:#F8FAFC,stroke:#CBD5E1,color:#0F172A
+    style Observability fill:#F0FDFA,stroke:#5EEAD4,color:#134E4A
 
 ## Troubleshooting example
 
