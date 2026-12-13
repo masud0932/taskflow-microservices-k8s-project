@@ -87,6 +87,6 @@ Open the [frontend](http://localhost:3000), use the [API gateway](http://localho
 | [Application source](taskflow-microservices-app/) | React frontend, Node.js services, and Docker Compose |
 | [Terraform code](taskflow-infra-terraform/) | AWS bootstrap, infrastructure, and platform configuration |
 | [Jenkinsfile](Jenkinsfile) | Image build, publishing, and GitOps updates |
-| [GitOps repository](https://github.com/masud0932/taskflow-gitops-manifests) | Helm charts, Argo CD applications, and monitoring manifests |
+| [GitOps repository](taskflow-gitops-manifests/) | Helm charts, Argo CD applications, and monitoring manifests |
 | [Deployment guide](docs/deployment.md) | AWS setup, CI/CD, GitOps, verification, secrets, and monitoring |
 | [Troubleshooting guide](docs/troubleshooting.md) | Ten issues encountered during implementation and how they were resolved |
