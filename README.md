@@ -78,7 +78,7 @@ flowchart TB
 ```
 
 The PostgreSQL and RabbitMQ publishing arrows represent the backend collectively.
-
+```mermaid
 flowchart TB
     Browser["User browser"]
 
@@ -196,6 +196,126 @@ flowchart TB
     style Delivery fill:#F5F3FF,stroke:#A78BFA,color:#2E1065,stroke-width:2px
     style Platform fill:#F8FAFC,stroke:#CBD5E1,color:#0F172A
     style Observability fill:#F0FDFA,stroke:#5EEAD4,color:#134E4A
+```
+
+```mermaid
+    flowchart TB
+    Browser["User browser"]
+
+    subgraph AWS["AWS deployment"]
+        direction TB
+        ALB["Internet-facing Application Load Balancer"]
+        RDS[("Amazon RDS<br/>PostgreSQL")]
+        MQ["Amazon MQ<br/>RabbitMQ"]
+        Secrets["AWS Secrets Manager"]
+        IAM["IAM roles for service accounts<br/>EKS OIDC · IRSA"]
+
+        subgraph EKS["Amazon EKS · worker nodes in private subnets"]
+            direction TB
+
+            subgraph IngressLayer["Ingress control"]
+                Ingress["Kubernetes Ingress"]
+                Controller["AWS Load Balancer Controller"]
+                Ingress -.->|Watched by| Controller
+            end
+
+            subgraph App["Taskflow · dev namespace"]
+                direction TB
+                Web["React frontend"]
+                API["API Gateway · 4000"]
+
+                subgraph Services["Backend microservices"]
+                    Auth["Auth · 3001"]
+                    User["User · 3002"]
+                    Task["Task · 3003"]
+                    Project["Project · 3004"]
+                    Notify["Notification · 3005"]
+                end
+
+                API --> Auth
+                API --> User
+                API --> Task
+                API --> Project
+            end
+
+            subgraph Platform["Platform services"]
+                Argo["Argo CD"]
+                ESO["External Secrets Operator"]
+                KSecret["Kubernetes Secrets"]
+                ESO -->|Syncs secrets| KSecret
+            end
+
+            subgraph Observability["Observability · kube-prometheus-stack"]
+                Monitor["ServiceMonitor"]
+                Prom["Prometheus"]
+                Grafana["Grafana"]
+                Monitor -.->|Defines scrape targets| Prom
+                Prom -->|Supplies metrics| Grafana
+            end
+        end
+    end
+
+    subgraph Delivery["Build and deployment"]
+        direction TB
+        Repo["Application Git repository"]
+        Jenkins["Jenkins CI"]
+        ECR["Amazon ECR"]
+        GitOps["GitOps repository<br/>Taskflow Helm chart and environment values"]
+        Repo -->|Code change| Jenkins
+        Jenkins -->|Builds and pushes images| ECR
+        Jenkins -->|Updates image tags| GitOps
+    end
+
+    Terraform["Terraform"]
+
+    Browser -->|Page and API requests| ALB
+    ALB -->|Frontend route| Web
+    ALB -->|API route| API
+    Controller -.->|Configures| ALB
+
+    Services -->|Application queries| RDS
+    Services -->|Publishes events| MQ
+    MQ -->|Delivers events| Notify
+
+    GitOps -->|Watches desired state| Argo
+    Argo -.->|Syncs Helm resources| App
+    ECR -->|Image pulls| App
+
+    ESO -->|Reads secrets| Secrets
+    IAM -.->|Grants AWS access| ESO
+    IAM -.->|Grants AWS access| Controller
+    KSecret -->|Supplies runtime configuration| App
+
+    Prom -->|Scrapes application metrics| App
+    Terraform -.->|Provisions infrastructure| AWS
+
+    classDef actor fill:#FCE7F3,stroke:#BE185D,color:#831843,stroke-width:2px
+    classDef traffic fill:#DBEAFE,stroke:#2563EB,color:#172554,stroke-width:2px
+    classDef workload fill:#E0F2FE,stroke:#0284C7,color:#082F49
+    classDef data fill:#D1FAE5,stroke:#059669,color:#022C22,stroke-width:2px
+    classDef delivery fill:#EDE9FE,stroke:#7C3AED,color:#2E1065
+    classDef infrastructure fill:#FFEDD5,stroke:#C2410C,color:#7C2D12,stroke-width:2px
+    classDef security fill:#FEF3C7,stroke:#D97706,color:#451A03
+    classDef monitoring fill:#CFFAFE,stroke:#0891B2,color:#083344
+
+    class Browser actor
+    class ALB,Ingress,Controller traffic
+    class Web,API,Auth,User,Task,Project,Notify workload
+    class RDS,MQ data
+    class Repo,Jenkins,ECR,GitOps,Argo delivery
+    class Terraform infrastructure
+    class Secrets,IAM,ESO,KSecret security
+    class Monitor,Prom,Grafana monitoring
+
+    style AWS fill:#F8FAFC,stroke:#64748B,color:#0F172A,stroke-width:2px
+    style EKS fill:#FFFFFF,stroke:#94A3B8,color:#0F172A
+    style IngressLayer fill:#EFF6FF,stroke:#93C5FD,color:#172554
+    style App fill:#F0F9FF,stroke:#7DD3FC,color:#082F49
+    style Services fill:#F8FAFC,stroke:#BAE6FD,color:#082F49
+    style Delivery fill:#F5F3FF,stroke:#C4B5FD,color:#2E1065
+    style Platform fill:#FFFBEB,stroke:#FCD34D,color:#451A03
+    style Observability fill:#ECFEFF,stroke:#67E8F9,color:#083344
+```
 
 ## Troubleshooting example
 
