@@ -2,6 +2,13 @@
 
 I built and deployed Taskflow, a task and project management application, on Amazon EKS with Terraform. Jenkins builds and publishes versioned images to Amazon ECR, and Argo CD rolls out those versions from a dedicated GitOps repository.
 
+## Engineering highlights
+
+- **Repeatable AWS infrastructure.** I split Terraform into bootstrap, infrastructure, and platform layers so remote state, the VPC and EKS cluster, and Kubernetes add-ons can be provisioned in dependency order. EKS workers run in private subnets, with an internet-facing ALB routing frontend and API requests.
+- **Traceable releases.** Jenkins tags images with the build number, pushes them to ECR, and commits the new tags to GitOps. Argo CD reconciles the Helm configuration from Git, which records the version intended to run in EKS.
+- **Centralized secrets.** I configured External Secrets Operator to read RDS and RabbitMQ credentials from AWS Secrets Manager through IAM Roles for Service Accounts (IRSA) and synchronize them into Kubernetes Secrets.
+- **Application and cluster metrics.** I instrumented the Node.js services with `prom-client`, configured Prometheus to discover their `/metrics` endpoints through ServiceMonitors, and built Grafana dashboards for request latency, HTTP status codes, and Kubernetes resource usage.
+
 ## Architecture
 
 Blue shows request routing, green shows data and messaging, purple shows delivery, amber shows secrets, and teal shows monitoring.
@@ -56,13 +63,6 @@ flowchart TB
 ```
 
 The PostgreSQL and RabbitMQ publishing arrows represent the backend collectively.
-
-## Engineering highlights
-
-- **Repeatable AWS infrastructure.** I split Terraform into bootstrap, infrastructure, and platform layers so remote state, the VPC and EKS cluster, and Kubernetes add-ons can be provisioned in dependency order. EKS workers run in private subnets, with an internet-facing ALB routing frontend and API requests.
-- **Traceable releases.** Jenkins tags images with the build number, pushes them to ECR, and commits the new tags to GitOps. Argo CD reconciles the Helm configuration from Git, which records the version intended to run in EKS.
-- **Centralized secrets.** I configured External Secrets Operator to read RDS and RabbitMQ credentials from AWS Secrets Manager through IAM Roles for Service Accounts (IRSA) and synchronize them into Kubernetes Secrets.
-- **Application and cluster metrics.** I instrumented the Node.js services with `prom-client`, configured Prometheus to discover their `/metrics` endpoints through ServiceMonitors, and built Grafana dashboards for request latency, HTTP status codes, and Kubernetes resource usage.
 
 ## Troubleshooting example
 
