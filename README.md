@@ -12,7 +12,7 @@ I built and deployed Taskflow, a task and project management application, on Ama
 
 ## Architecture
 
-![Jenkins pipeline execution](images/architecture.png)
+![Jenkins pipeline execution](architecture.png)
 
 ```mermaid
 flowchart TB
